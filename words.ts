@@ -1,11 +1,9 @@
-export type PartsOfSpeech = keyof typeof wordList;
-
 export const wordList = {
   noun: [
-    { word: "accountant", categories: ["profession"] },
     { word: "ability", categories: ["thing"] },
     { word: "accident", categories: ["thing"] },
     { word: "account", categories: ["thing"] },
+    { word: "accountant", categories: ["profession"] },
     { word: "action", categories: ["thing"] },
     { word: "activity", categories: ["thing"] },
     { word: "actor", categories: ["profession"] },
@@ -34,8 +32,8 @@ export const wordList = {
     { word: "application", categories: ["thing"] },
     { word: "appointment", categories: ["thing"] },
     { word: "architect", categories: ["profession"] },
-    { word: "argument", categories: ["thing"] },
     { word: "area", categories: ["thing"] },
+    { word: "argument", categories: ["thing"] },
     { word: "arm", categories: ["thing"] },
     { word: "army", categories: ["thing"] },
     { word: "art", categories: ["thing"] },
@@ -334,8 +332,8 @@ export const wordList = {
     { word: "abandoned", categories: ["condition"] },
     { word: "abiding", categories: ["personality"] },
     { word: "able", categories: ["condition"] },
-    { word: "abrasive", categories: ["condition", "personality"] },
     { word: "abnormal", categories: ["condition"] },
+    { word: "abrasive", categories: ["condition", "personality"] },
     { word: "absurd", categories: ["condition"] },
     { word: "abundant", categories: ["quantity"] },
     { word: "acceptable", categories: ["condition"] },
@@ -400,8 +398,8 @@ export const wordList = {
     { word: "burly", categories: ["appearance"] },
     { word: "busy", categories: ["personality"] },
     { word: "cagey", categories: ["personality"] },
-    { word: "calm", categories: ["personality"] },
     { word: "callous", categories: ["personality"] },
+    { word: "calm", categories: ["personality"] },
     { word: "careful", categories: ["condition"] },
     { word: "chilly", categories: ["touch"] },
     { word: "chubby", categories: ["appearance"] },
@@ -636,11 +634,42 @@ export const wordList = {
   ] as const,
 };
 
+export type PartsOfSpeech = keyof typeof wordList;
 export type WordList = typeof wordList;
+export type Nouns = WordList["noun"][number]["word"];
+export type Adjectives = WordList["adjective"][number]["word"];
+type AllWords = Nouns | Adjectives;
 
 export type Categories = {
   [K in keyof WordList]: WordList[K][number]["categories"][number];
 };
+
+function generateSetOfWords(): Set<AllWords> {
+  const allWords = new Set<AllWords>();
+  const categories = Object.keys(wordList) as [PartsOfSpeech];
+  for (const cat of categories) {
+    const words = getWordsByCategory(cat);
+    const len = words.length;
+    for (let i = 0; i < len; i++) {
+      allWords.add(words[i]);
+    }
+  }
+  return allWords;
+}
+
+// generate a set of all words at runtime
+export const wordListSet: ReadonlySet<AllWords> = generateSetOfWords();
+
+/**
+ * Checks if a given word is in the preset list of words which are
+ * used to generate slugs.
+ *
+ * @param {string} word 
+ * @returns {word is AllWords} 
+ */
+export function isWordValid(word: string): word is AllWords {
+  return wordListSet.has(word as AllWords);
+}
 
 export function getWordsByCategory<P extends PartsOfSpeech>(
   partOfSpeech: P,

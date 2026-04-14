@@ -23,11 +23,22 @@ export type RandomWordOptions<N extends number> = Partial<
   Options<PartsOfSpeech, N>
 >;
 
+/**
+ * 
+ * @param numberOfWords Specify the number of words to use when generating the slug.
+ * If an invalid number (e.g. NaN, -3) is detected, it will fallback to a default
+ * value of 3.
+ * @param options 
+ * @returns 
+ */
 export function generateSlug<N extends number>(
   numberOfWords?: N,
   options?: Partial<Options<PartsOfSpeech, N>>
-) {
-  const numWords = numberOfWords || DEFAULT_NUMBER_OF_WORDS;
+): string {
+  let numWords = numberOfWords || DEFAULT_NUMBER_OF_WORDS;
+  if (numWords < 0 || !Number.isFinite(numWords)) {
+    numWords = DEFAULT_NUMBER_OF_WORDS;
+  }
   const defaultOptions: Options<PartsOfSpeech, typeof numWords> = {
     partsOfSpeech: getDefaultPartsOfSpeech(numWords),
     categories: {},
@@ -46,15 +57,35 @@ export function generateSlug<N extends number>(
       opts.partsOfSpeech[i],
       opts.categories[partOfSpeech]
     );
-    const rand = candidates[Math.floor(Math.random() * candidates.length)];
+    const rand = candidates[getRandomInt(0, candidates.length - 1)];
     words.push(rand);
   }
 
   return formatter(words, opts.format);
 }
 
-function getDefaultPartsOfSpeech<N extends number>(length: N) {
-  const partsOfSpeech = [];
+export function getRandomInt(min: number, max: number): number {
+  const range = max - min + 1;
+
+  const maxUint32 = 0xffffffff;
+  const limit = ((maxUint32 + 1) / range | 0) * range;
+
+  const buf = new Uint32Array(1);
+  let x: number;
+
+  do {
+    crypto.getRandomValues(buf);
+    x = buf[0];
+  } while (x >= limit);
+
+  return min + (x % range);
+}
+
+
+function getDefaultPartsOfSpeech<
+  N extends number
+>(length: N): FixedLengthArray<PartsOfSpeech, N> {
+  const partsOfSpeech: PartsOfSpeech[] = [];
   for (let i = 0; i < length - 1; i++) {
     partsOfSpeech.push("adjective");
   }
@@ -62,43 +93,40 @@ function getDefaultPartsOfSpeech<N extends number>(length: N) {
   return partsOfSpeech as FixedLengthArray<PartsOfSpeech, N>;
 }
 
-function formatter(arr: string[], format: Case) {
-  if (format === "kebab") {
-    return arr.join("-").toLowerCase();
-  }
-  if (format === "camel") {
-    return arr
-      .map((el, i) => {
-        if (i === 0) return el.toLowerCase();
-        return el[0].toUpperCase() + el.slice(1).toLowerCase();
-      })
-      .join("");
-  }
-  if (format === "lower") {
-    return arr.join(" ").toLowerCase();
-  }
-  if (format === "sentence") {
-    return arr
-      .map((el, i) => {
-        if (i === 0) {
+function formatter(arr: string[], format: Case): string {
+  switch (format) {
+    case "kebab":
+    default:
+      return arr.join("-").toLocaleLowerCase();
+    case "camel":
+      return arr
+        .map((el, i) => {
+          if (i === 0) return el.toLowerCase();
           return el[0].toUpperCase() + el.slice(1).toLowerCase();
-        }
-        return el;
-      })
-      .join(" ");
+        })
+        .join("");
+    case "lower":
+      return arr.join(" ").toLowerCase();
+    case "sentence":
+      return arr
+        .map((el, i) => {
+          if (i === 0) {
+            return el[0].toUpperCase() + el.slice(1).toLowerCase();
+          }
+          return el;
+        })
+        .join(" ");
+    case "title":
+      return arr
+        .map((el) => el[0].toUpperCase() + el.slice(1).toLowerCase())
+        .join(" ");
   }
-
-  return arr
-    .map((el) => {
-      return el[0].toUpperCase() + el.slice(1).toLowerCase();
-    })
-    .join(" ");
 }
 
 export function totalUniqueSlugs<N extends number>(
   numberOfWords?: N,
   options?: RandomWordOptions<N>
-) {
+): number {
   const numAdjectives = getWordsByCategory(
     "adjective",
     options?.categories?.adjective
