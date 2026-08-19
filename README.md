@@ -52,11 +52,14 @@ The `options` object can have any partial set of the following key/value pairs:
   categories: {
     adjective: ("color" | "appearance" | etc...)[],
     noun: ("people" | "animals" | etc...)[]
-  }
+  },
+  random: () => number
 }
 ```
 
 Note that, if provided, `partsOfSpeech` must be an array the same length as the number of words you're requesting. If using Typescript, the compiler will check this for you.
+
+`random` is a function returning a number in the range `[0, 1)`, used to pick each word. By default, it uses the platform's cryptographically secure random source: the Web Crypto API (`crypto.getRandomValues`) in browsers, Bun, and Deno, or Node's `crypto.randomInt` in Node.js. Pass your own function — e.g. a seeded PRNG — for deterministic or reproducible slugs.
 
 An example of a completed `options` object might look like this for a three-word slug:
 
