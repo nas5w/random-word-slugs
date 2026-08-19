@@ -1,4 +1,4 @@
-import { getWordsByCategory, PartsOfSpeech, Categories } from "./words";
+import { Categories, getWordsByCategory, PartsOfSpeech } from "./words";
 
 const DEFAULT_NUMBER_OF_WORDS = 3;
 
@@ -9,6 +9,8 @@ interface FixedLengthArray<T extends any, L extends number> extends Array<T> {
 
 type Case = "kebab" | "camel" | "title" | "lower" | "sentence";
 
+type Random = () => number;
+
 type Options<T, L extends number> = {
   partsOfSpeech: FixedLengthArray<T, L>;
   categories: Partial<
@@ -17,6 +19,7 @@ type Options<T, L extends number> = {
     }
   >;
   format: Case;
+  random: Random;
 };
 
 export type RandomWordOptions<N extends number> = Partial<
@@ -32,6 +35,7 @@ export function generateSlug<N extends number>(
     partsOfSpeech: getDefaultPartsOfSpeech(numWords),
     categories: {},
     format: "kebab",
+    random: getDefaultRandom(),
   };
   const opts: Options<PartsOfSpeech, typeof numWords> = {
     ...defaultOptions,
@@ -46,11 +50,21 @@ export function generateSlug<N extends number>(
       opts.partsOfSpeech[i],
       opts.categories[partOfSpeech]
     );
-    const rand = candidates[Math.floor(Math.random() * candidates.length)];
+    const rand = candidates[Math.floor(opts.random() * candidates.length)];
     words.push(rand);
   }
 
   return formatter(words, opts.format);
+}
+
+function getDefaultRandom(): Random {
+  // globalThis.crypto covers browser, Deno and Bun (Web Crypto API); Node needs the crypto module.
+  const webCrypto = (globalThis as any).crypto;
+  if (webCrypto?.getRandomValues) {
+    return () => webCrypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+  }
+  const nodeCrypto = require("node:crypto");
+  return () => nodeCrypto.randomInt(0, 2 ** 32) / 2 ** 32;
 }
 
 function getDefaultPartsOfSpeech<N extends number>(length: N) {

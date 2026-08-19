@@ -1,6 +1,12 @@
 import { generateSlug, RandomWordOptions, totalUniqueSlugs } from "../index";
 import { Categories, PartsOfSpeech, wordList } from "../words";
 
+jest.mock("node:crypto", () => {
+  const actual = jest.requireActual("node:crypto");
+  return { ...actual, randomInt: jest.fn(actual.randomInt) };
+});
+const nodeCrypto = require("node:crypto");
+
 const allAdjectives = wordList.adjective.map(({ word }) => word) as string[];
 const allNouns = wordList.noun.map(({ word }) => word) as string[];
 const numAdjectives = allAdjectives.length;
@@ -138,6 +144,38 @@ describe("generateSlug", () => {
     expect(allAdjectives.includes(second)).toBe(true);
     expect(third[0]).toBe(third[0].toLowerCase());
     expect(allNouns.includes(third)).toBe(true);
+  });
+  it("uses the custom random function", () => {
+    const random = jest.fn(() => 0);
+    generateSlug(3, { random });
+    expect(random).toHaveBeenCalledTimes(3);
+  });
+  it("uses the Web Crypto API when available (browser/Bun/Deno)", () => {
+    const getRandomValues = jest.fn((arr: Uint32Array) => arr);
+    const originalCrypto = (globalThis as any).crypto;
+    (globalThis as any).crypto = { getRandomValues };
+    try {
+      generateSlug();
+    } finally {
+      (globalThis as any).crypto = originalCrypto;
+    }
+    expect(getRandomValues).toHaveBeenCalled();
+  });
+  it("falls back to node:crypto when the Web Crypto API is unavailable", () => {
+    nodeCrypto.randomInt.mockClear();
+    const originalCrypto = (globalThis as any).crypto;
+    delete (globalThis as any).crypto;
+    try {
+      generateSlug();
+    } finally {
+      (globalThis as any).crypto = originalCrypto;
+    }
+    expect(nodeCrypto.randomInt).toHaveBeenCalled();
+  });
+  it("uses the custom random function's output to pick words", () => {
+    const first = generateSlug(3, { random: () => 0 });
+    const second = generateSlug(3, { random: () => 0.999999 });
+    expect(first).not.toBe(second);
   });
   test("should format as Sentence case", () => {
     const slug = generateSlug(3, { format: "sentence" });
